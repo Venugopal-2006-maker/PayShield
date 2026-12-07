@@ -1,0 +1,7 @@
+{
+  "name": "payshield-backend",
+  "private": true,
+  "scripts": {
+    "start": "python app.py"
+  }
+}

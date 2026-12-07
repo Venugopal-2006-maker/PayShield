@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PayShield — Enterprise Transaction Verification Portal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <div class="brand-logo">🛡️</div>
+      <div class="brand-name">PayShield Portal</div>
+    </div>
+    <div class="status-indicator">
+      <div class="indicator-dot"></div>
+      <span id="system-status">System Live</span>
+    </div>
+  </header>
+
+  <!-- Layout Container -->
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="nav-item active" data-target="panel-dashboard" id="nav-dashboard">
+        📊 Overview Dashboard
+      </div>
+      <div class="nav-item" data-target="panel-search" id="nav-search">
+        🔍 Receipt Search
+      </div>
+      <div class="nav-item" data-target="panel-system" id="nav-system">
+        ⚙️ System Console
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      
+      <!-- Panel 1: Dashboard Overview -->
+      <section id="panel-dashboard" class="panel active">
+        <!-- Stats Row -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Review Queue</span>
+            <span class="stat-value" id="dashboard-queue-count">0</span>
+            <span class="stat-footer warning">⚠️ Requires manual verification</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Security Clearance</span>
+            <span class="stat-value" id="dashboard-clearance-rate">100%</span>
+            <span class="stat-footer">✓ Auto-verified transactions</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">System Storage</span>
+            <span class="stat-value">Active</span>
+            <span class="stat-footer">💾 Expired photos auto-cleaned</span>
+          </div>
+        </div>
+
+        <!-- Audit Table Card -->
+        <div class="card">
+          <div class="card-title">
+            <span>Action Required: Unverified Receipts</span>
+            <button id="refreshDashboardBtn" class="btn btn-secondary btn-small">🔄 Refresh</button>
+          </div>
+          <div class="audit-table-wrapper">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Phone Number</th>
+                  <th>Ingestion Time</th>
+                  <th>Extracted ID</th>
+                  <th>Amount</th>
+                  <th>Attachment</th>
+                  <th>Security Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="unverifiedTableBody">
+                <tr>
+                  <td colspan="7" class="empty-state">Loading pending verification items...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Receipt Search (Original UI updated to match theme) -->
+      <section id="panel-search" class="panel">
+        <div class="card">
+          <div class="card-title">Audit Ledger Lookup</div>
+          <div class="search-form">
+            <div class="form-group">
+              <label for="phone">Customer Phone (WhatsApp ID)</label>
+              <input id="phone" class="form-control" placeholder="e.g. 918985723829 or 8985723829" />
+            </div>
+            <div class="form-group">
+              <label for="from">Date From</label>
+              <input id="from" type="date" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label for="to">Date To</label>
+              <input id="to" type="date" class="form-control" />
+            </div>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center; margin-top: 16px;">
+            <button id="loadBtn" class="btn btn-primary">Load & Auto-update</button>
+            <button id="stopBtn" class="btn btn-secondary" disabled>Stop Polling</button>
+            <div id="status" class="text-mute">Status: Idle</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 8px;">Ledger Query Results</div>
+          <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 12px;">
+            <div class="text-mute">Payments Checked: <span id="countValue" style="color: var(--text-primary); font-weight: 600;">0</span></div>
+            <div class="text-mute">Total Value: <span style="color: var(--green); font-weight: 700;">₹<span id="totalValue">0.00</span></span></div>
+          </div>
+          <div id="paymentsGrid" class="receipts-grid">
+            <div class="empty-state">Enter a phone number to fetch transactions.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 3: System Console / Developer Tools -->
+      <section id="panel-system" class="panel">
+        <div class="util-grid">
+          <!-- Whitelist Manager -->
+          <div class="card util-card">
+            <div>
+              <div class="card-title">Whitelist Signature Override</div>
+              <p class="text-mute">Manually whitelist known secure transaction IDs. Whitelisted keys pass OCR validation checks automatically.</p>
+              <div class="form-group" style="margin-top: 16px;">
+                <label for="whitelistTxnInput">Transaction ID</label>
+                <div class="inline-form">
+                  <input id="whitelistTxnInput" class="form-control" placeholder="e.g. TXN-99999" />
+                  <button id="whitelistBtn" class="btn btn-primary">Add Entry</button>
+                </div>
+              </div>
+            </div>
+            <div id="whitelistStatus" style="margin-top: 16px; font-size: 13px; font-weight: 500;"></div>
+          </div>
+
+          <!-- DB Cleanup Utility -->
+          <div class="card util-card">
+            <div>
+              <div class="card-title">Storage & Asset Manager</div>
+              <p class="text-mute">Run a manual purge cycle. This will permanently delete local photo attachments older than 30 days. Metadata records will be preserved.</p>
+            </div>
+            <div>
+              <button id="cleanupBtn" class="btn btn-secondary" style="width: 100%; border-color: var(--red); color: var(--red);">
+                🗑️ Trigger Storage Cleanup Cycle
+              </button>
+              <div id="cleanupStatus" style="margin-top: 16px; font-size: 13px; text-align: center;" class="text-mute"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <small>PayShield Security Engine • Webhook API Receiver: <code>/webhook</code> (POST)</small>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+  (function(){
+    const apiOverride = new URLSearchParams(window.location.search).get("api");
+    const defaultApiBase = window.location.protocol === "file:" ? "http://127.0.0.1:5000" : window.location.origin;
+    const API_BASE = (apiOverride || window.PAYSHIELD_API_BASE || defaultApiBase).replace(/\/+$/, "");
+
+    // --- PANEL NAVIGATION SYSTEM ---
+    const navItems = document.querySelectorAll(".nav-item");
+    const panels = document.querySelectorAll(".panel");
+
+    navItems.forEach(item => {
+      item.addEventListener("click", () => {
+        navItems.forEach(n => n.classList.remove("active"));
+        panels.forEach(p => p.classList.remove("active"));
+
+        item.classList.add("active");
+        const targetId = item.getAttribute("data-target");
+        document.getElementById(targetId).classList.add("active");
+
+        // Load content based on active panel
+        if (targetId === "panel-dashboard") {
+          loadUnverifiedQueue();
+        }
+      });
+    });
+
+    // --- PANEL 1: DASHBOARD OVERVIEW LOGIC ---
+    const unverifiedTableBody = document.getElementById("unverifiedTableBody");
+    const dashboardQueueCount = document.getElementById("dashboard-queue-count");
+    const dashboardClearanceRate = document.getElementById("dashboard-clearance-rate");
+    const refreshDashboardBtn = document.getElementById("refreshDashboardBtn");
+
+    async function loadUnverifiedQueue() {
+      try {
+        const res = await fetch(API_BASE + "/api/unverified?limit=25");
+        if (!res.ok) throw new Error("Could not fetch verification queue.");
+        const data = await res.json();
+        
+        const queue = data.unverified || [];
+        dashboardQueueCount.textContent = queue.length;
+        
+        // Simple security rate heuristic for display
+        const totalCheckedRes = await fetch(API_BASE + "/api/payments?phone=system-stats").catch(() => null);
+        let rateStr = "100%";
+        if (queue.length > 0) {
+          rateStr = queue.length > 10 ? "Alert Level" : "Review Needed";
+          dashboardClearanceRate.style.color = "var(--amber)";
+        } else {
+          dashboardClearanceRate.style.color = "var(--green)";
+          rateStr = "Secure";
+        }
+        dashboardClearanceRate.textContent = rateStr;
+
+        unverifiedTableBody.innerHTML = "";
+        if (queue.length === 0) {
+          unverifiedTableBody.innerHTML = `
+            <tr>
+              <td colspan="7" class="empty-state" style="color: var(--green);">
+                🎉 Ingestion Queue Clean! No receipts pending verification.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        queue.forEach(item => {
+          const row = document.createElement("tr");
+          
+          // Ingestion Time
+          const timeStr = new Date(item.timestamp).toLocaleString();
+          
+          // Media Check
+          let mediaHtml = "<span class='text-mute'>No attachment</span>";
+          if (item.media && item.media.length > 0) {
+            mediaHtml = `<a href="${item.media[0]}" target="_blank" style="color: var(--accent); font-weight: 500;">View Photo</a>`;
+          }
+
+          row.innerHTML = `
+            <td><span class="phone-number">${item.phone || "-"}</span></td>
+            <td>${timeStr}</td>
+            <td><code style="font-size:13px;">${item.transaction_id || "-"}</code></td>
+            <td style="font-weight: 600;">₹${Number(item.amount || 0).toFixed(2)}</td>
+            <td>${mediaHtml}</td>
+            <td><span class="badge badge-pending">Pending Review</span></td>
+            <td>
+              <button class="btn btn-primary btn-small verify-txn-btn" data-id="${item.id}" style="padding: 6px 12px; font-size:12px;">
+                Verify & Whitelist
+              </button>
+            </td>
+          `;
+          unverifiedTableBody.appendChild(row);
+        });
+
+        // Add action event listeners
+        document.querySelectorAll(".verify-txn-btn").forEach(btn => {
+          btn.addEventListener("click", async (e) => {
+            const msgId = e.target.getAttribute("data-id");
+            e.target.disabled = true;
+            e.target.textContent = "Verifying...";
+            try {
+              const verifyRes = await fetch(API_BASE + "/api/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: msgId })
+              });
+              if (!verifyRes.ok) throw new Error("Approval submission failed.");
+              loadUnverifiedQueue();
+            } catch (err) {
+              alert("Verification Error: " + err.message);
+              e.target.disabled = false;
+              e.target.textContent = "Verify & Whitelist";
+            }
+          });
+        });
+
+      } catch (err) {
+        unverifiedTableBody.innerHTML = `
+          <tr>
+            <td colspan="7" class="empty-state" style="color: var(--red);">
+              Failed to connect to backend server: ${err.message}
+            </td>
+          </tr>`;
+      }
+    }
+
+    refreshDashboardBtn.addEventListener("click", loadUnverifiedQueue);
+    // Initial dashboard load
+    loadUnverifiedQueue();
+    // Refresh dashboard overview every 8 seconds
+    setInterval(loadUnverifiedQueue, 8000);
+
+
+    // --- PANEL 2: RECEIPT SEARCH LOGIC (MATCHING ORIGINAL SPEC) ---
+    const loadBtn = document.getElementById("loadBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const phoneInput = document.getElementById("phone");
+    const fromInput = document.getElementById("from");
+    const toInput = document.getElementById("to");
+    const status = document.getElementById("status");
+    const paymentsGrid = document.getElementById("paymentsGrid");
+    const totalValue = document.getElementById("totalValue");
+    const countValue = document.getElementById("countValue");
+
+    let pollInterval = null;
+    let lastDataSignature = null;
+
+    function setStatus(s){
+      status.textContent = "Status: " + s;
+    }
+
+    async function fetchPayments(phone, from, to){
+      const params = new URLSearchParams({ phone });
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      const res = await fetch(API_BASE + "/api/payments?" + params.toString());
+      if (!res.ok) {
+        const j = await res.json().catch(()=>({}));
+        throw new Error(j.error || res.statusText);
+      }
+      return res.json();
+    }
+
+    function renderPayments(data){
+      totalValue.textContent = Number(data.total || 0).toFixed(2);
+      const payments = data.payments || [];
+      countValue.textContent = payments.length;
+      paymentsGrid.innerHTML = "";
+      if (payments.length === 0) {
+        paymentsGrid.innerHTML = "<div class='empty-state'>No ledger records match this filter query.</div>";
+        return;
+      }
+      payments.sort((a,b)=> new Date(b.timestamp) - new Date(a.timestamp));
+      for (const p of payments){
+        const card = document.createElement("div");
+        card.className = "receipt-card";
+        
+        const header = document.createElement("div");
+        header.className = "rc-header";
+        header.innerHTML = `<span class="rc-txn">${p.transaction_id || "-"}</span>
+                            <span class="rc-ts">${new Date(p.timestamp).toLocaleDateString()}</span>`;
+        
+        const body = document.createElement("div");
+        body.className = "rc-body";
+        
+        const imgWrapper = document.createElement("div");
+        imgWrapper.className = "rc-images";
+        if (p.media && p.media.length){
+          for (const u of p.media){
+            const img = document.createElement("img");
+            img.src = u;
+            img.alt = "Receipt Image Preview";
+            img.loading = "lazy";
+            img.onclick = () => window.open(u, '_blank');
+            imgWrapper.appendChild(img);
+          }
+        } else {
+          imgWrapper.innerHTML = `<div class="no-image">📷 <span>No Image Available</span></div>`;
+        }
+        body.appendChild(imgWrapper);
+        
+        const footer = document.createElement("div");
+        footer.className = "rc-footer";
+        const secBadgeClass = p.secure ? "badge-secure" : "badge-insecure";
+        const secText = p.secure ? "Secure ✓" : "Review Required ✕";
+        footer.innerHTML = `<span class="rc-amount">₹${Number(p.amount||0).toFixed(2)}</span>
+                            <span class="badge ${secBadgeClass}">${secText}</span>`;
+        
+        card.appendChild(header);
+        card.appendChild(body);
+        card.appendChild(footer);
+        paymentsGrid.appendChild(card);
+      }
+    }
+
+    async function pollOnce(){
+      const phone = phoneInput.value.trim();
+      if (!phone) {
+        setStatus("Input WhatsApp phone identifier");
+        return;
+      }
+      setStatus("Querying ledger...");
+      try {
+        const from = fromInput.value;
+        const to = toInput.value;
+        const data = await fetchPayments(phone, from, to);
+        const sig = JSON.stringify(data);
+        if (sig !== lastDataSignature) {
+          lastDataSignature = sig;
+          renderPayments(data);
+        }
+        setStatus("Synchronized " + new Date().toLocaleTimeString());
+      } catch (err){
+        setStatus("Endpoint Error: " + err.message);
+      }
+    }
+
+    loadBtn.addEventListener("click", () => {
+      if (!phoneInput.value.trim()) return alert("A phone number identifier is required.");
+      pollOnce();
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(pollOnce, 5000);
+      loadBtn.disabled = true;
+      stopBtn.disabled = false;
+      setStatus("Auto-sync interval running (5s)");
+    });
+
+    stopBtn.addEventListener("click", () => {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = null;
+      loadBtn.disabled = false;
+      stopBtn.disabled = true;
+      setStatus("Polling suspended");
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && pollInterval) {
+        clearInterval(pollInterval);
+        pollInterval = null;
+        loadBtn.disabled = false;
+        stopBtn.disabled = true;
+        setStatus("Suspended (context backgrounded)");
+      }
+    });
+
+    // Automatic polling start when entering a phone number
+    let phoneInputTimeout;
+    phoneInput.addEventListener("input", () => {
+      clearTimeout(phoneInputTimeout);
+      const phone = phoneInput.value.trim();
+      const cleanPhone = phone.replace(/\D/g, "");
+      
+      if (cleanPhone.length >= 8) {
+        phoneInputTimeout = setTimeout(() => {
+          pollOnce();
+          if (pollInterval) clearInterval(pollInterval);
+          pollInterval = setInterval(pollOnce, 5000);
+          loadBtn.disabled = true;
+          stopBtn.disabled = false;
+          setStatus("Auto-sync interval running (5s)");
+        }, 800);
+      } else {
+        if (pollInterval) {
+          clearInterval(pollInterval);
+          pollInterval = null;
+          loadBtn.disabled = false;
+          stopBtn.disabled = true;
+          setStatus("Polling suspended");
+        }
+      }
+    });
+
+
+    // --- PANEL 3: DEVELOPER TOOLS LOGIC ---
+    const whitelistBtn = document.getElementById("whitelistBtn");
+    const whitelistTxnInput = document.getElementById("whitelistTxnInput");
+    const whitelistStatus = document.getElementById("whitelistStatus");
+
+    whitelistBtn.addEventListener("click", async () => {
+      const txn = whitelistTxnInput.value.trim();
+      if (!txn) return alert("Enter a valid transaction ID signature.");
+      whitelistBtn.disabled = true;
+      whitelistStatus.textContent = "Registering transaction...";
+      whitelistStatus.style.color = "var(--text-secondary)";
+      try {
+        const res = await fetch(API_BASE + "/admin/whitelist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ txn: txn })
+        });
+        if (!res.ok) throw new Error("Server rejected signature registration.");
+        const data = await res.json();
+        
+        whitelistStatus.textContent = `✓ Signature "${data.added}" successfully whitelisted.`;
+        whitelistStatus.style.color = "var(--green)";
+        whitelistTxnInput.value = "";
+      } catch (err) {
+        whitelistStatus.textContent = `✕ Whitelist Error: ${err.message}`;
+        whitelistStatus.style.color = "var(--red)";
+      } finally {
+        whitelistBtn.disabled = false;
+      }
+    });
+
+    const cleanupBtn = document.getElementById("cleanupBtn");
+    const cleanupStatus = document.getElementById("cleanupStatus");
+
+    cleanupBtn.addEventListener("click", async () => {
+      if (!confirm("Are you sure you want to trigger storage cleanup? This will permanently delete uploads older than 30 days.")) return;
+      cleanupBtn.disabled = true;
+      cleanupStatus.textContent = "Executing directory sweep...";
+      try {
+        const res = await fetch(API_BASE + "/admin/cleanup", { method: "POST" });
+        if (!res.ok) throw new Error("Cleanup cycle failed.");
+        const data = await res.json();
+        cleanupStatus.textContent = `✓ Storage Sweep Completed. Expired media files deleted: ${data.removed_files}`;
+        cleanupStatus.style.color = "var(--green)";
+      } catch (err) {
+        cleanupStatus.textContent = `✕ Purge Error: ${err.message}`;
+        cleanupStatus.style.color = "var(--red)";
+      } finally {
+        cleanupBtn.disabled = false;
+      }
+    });
+
+  })();
+  </script>
+</body>
+</html>
